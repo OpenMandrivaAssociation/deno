@@ -2,14 +2,14 @@
 # cd rusty_v8
 # git checkout v150.4.0
 # git submodule update --init --recursive
+# rm -rf .git*
 # cd ..
-# rm -rf rusty_v8/*.git
 # tar -cJvf rusty_v8-150.4.0.tar.xz rusty_v8
 # git clone https://github.com/denoland/deno.git deno
 # cd deno
 # git checkout v2.9.8
 # cargo vendor
-# rm -rf git
+# rm -rf .git*
 # cd ..
 # tar -cJvf deno-VERSION-vendor.tar.xz deno
 
@@ -22,16 +22,20 @@ Summary:	A secure runtime for JavaScript and TypeScript
 License:	MIT
 Group:		Development/Other
 URL:		https://deno.com
-# See git clone/checkout instructions above
+# See git clone/checkout instructions above to create both source archives
 Source0:	%{name}-%{version}-vendor.tar.xz
 Source1:	rusty_v8-%{rusty_v8_ver}.tar.xz
-Patch0:		compiler-rt-adjust-paths.patch
-Patch1:		deno-2.9.6-rust-system.patch
+# All patches are applied to rusty_v8
+Patch:		compiler-rt-adjust-paths.patch
+Patch:		deno-2.9.6-rust-system.patch
+Patch:      rusty_v8-150.4.0-use-system-rust.patch
+Patch:      rusty_v8-150.4.0-add-public-deps.patch
+Patch:      rusty_v8-150.4.0-gn-edit-public-deps.patch
 
 BuildRequires:	bindgen
 BuildRequires:	cmake
 BuildRequires:	git-core
-BuildRequires:	gn
+BuildRequires:	gn >= 2660
 BuildRequires:	clang-devel
 BuildRequires:	lld
 BuildRequires:	nodejs
@@ -39,6 +43,7 @@ BuildRequires:	ninja
 BuildRequires:	python
 BuildRequires:	rust-packaging
 BuildRequires:  rustfmt
+BuildRequires:  egl-devel
 BuildRequires:	pkgconfig(lcms2)
 BuildRequires:	pkgconfig(libffi)
 BuildRequires:	pkgconfig(sqlite3)
@@ -46,6 +51,11 @@ BuildRequires:	pkgconfig(zlib)
 BuildRequires:	pkgconfig(libzstd)
 BuildRequires:	pkgconfig(protobuf)
 BuildRequires:  pkgconfig(libunwind-llvm)
+BuildRequires:  pkgconfig(glib-2.0)
+BuildRequires:  pkgconfig(dbus-1)
+BuildRequires:  pkgconfig(libdeflate)
+BuildRequires:  pkgconfig(liblzma)
+BuildRequires:  pkgconfig(wayland-egl)
 
 %description
 Deno is a simple, modern and secure runtime for JavaScript and TypeScript
@@ -53,7 +63,6 @@ built on the V8 JavaScript engine and the Rust programming language.
 
 %prep
 %setup -q -a1 -n %{name}
-tar -xf %{S:1}
 
 pushd rusty_v8
 %autopatch -p1
@@ -73,14 +82,24 @@ sed -i \
   -e '/^keyring =/s/, "vendored"//' \
   cli/Cargo.toml
 
-mkdir -p .cargo
-cat > .cargo/config.toml <<'EOF'
-[source.crates-io]
-replace-with = "vendored-sources"
 
-[source.vendored-sources]
-directory = "vendor"
+# Fix GN looking for chromium rust toolchain
+sed -i \
+  -e '/public_deps = \[ "\/\/third_party\/rust\/temporal_capi\/v0_2:lib" \]/d' \
+  -e 's|//third_party/rust/chromium_crates_io/vendor/temporal_capi-v0_2/bindings/cpp|%{builddir}/deno/vendor/temporal_capi/bindings/cpp|' rusty_v8/third_party/rust/temporal_capi/BUILD.gn
+sed -i '/":temporal_capi_include_dirs",/a\    ":temporal_capi_lib",' rusty_v8/third_party/rust/temporal_capi/BUILD.gn
+# Prebuilt by cargo; needed by executables GN links itself
+cat >> rusty_v8/third_party/rust/temporal_capi/BUILD.gn <<EOF
+
+config("temporal_capi_lib") {
+  lib_dirs = [ "%{builddir}/deno/target/release" ]
+  libs = [ "temporal_capi" ]
+}
 EOF
+
+
+%cargo_prep -v vendor
+
 
 %build
 export CFLAGS="${CFLAGS/_FORTIFY_SOURCE=3/_FORTIFY_SOURCE=2}"
@@ -106,12 +125,19 @@ ln -s %{_bindir}/bindgen  "$_bindgen_root/bin/bindgen"
 ln -s %{_bindir}/rustfmt  "$_bindgen_root/bin/rustfmt"
 ln -s %{_libdir}          "$_bindgen_root/lib"
 
-export EXTRA_GN_ARGS="custom_toolchain=\"//build/toolchain/linux/unbundle:default\" host_toolchain=\"//build/toolchain/linux/unbundle:default\" clang_version=\"${_clang_major}\" rust_sysroot_absolute=\"/usr\" rust_bindgen_root=\"$_bindgen_root\" rustc_version=\"${_rustc_version}\" use_sysroot=false use_chromium_rust_toolchain=false"
+# EXTRA_GN_ARGS prevents the build from attempting to
+# download build tools and by ensuring they are detected by GN
+export EXTRA_GN_ARGS="custom_toolchain=\"//build/toolchain/linux/unbundle:default\" host_toolchain=\"//build/toolchain/linux/unbundle:default\" clang_version=\"${_clang_major}\" rust_sysroot_absolute=\"/usr\" rust_bindgen_root=\"$_bindgen_root\" rustc_version=\"${_rustc_version}\" use_sysroot=false"
 export LCMS2_LIB_DIR=%{_libdir}
 export LIBSQLITE3_SYS_USE_PKG_CONFIG=1
 export ZSTD_SYS_USE_PKG_CONFIG=1
 export CARGO_FEATURE_SYSTEM=1
 export RUSTC_BOOTSTRAP=1
+
+# cargo --offline flag not required on ABF, only for local builds
+# Build temporal_capi as a staticlib first, then place it in the path that BUILD.rs expects
+# This is a workaround for our current gn --version 2660
+cargo rustc -p temporal_capi --offline --release --crate-type staticlib
 
 cargo build --offline --release
 

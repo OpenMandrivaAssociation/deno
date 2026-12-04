@@ -1,0 +1,12 @@
+--- a/.gn	2026-11-30 07:13:45.066930456 -0500
++++ b/.gn	2026-11-30 07:13:31.135141540 -0500
+@@ -85,8 +85,7 @@
+   # TODO: third_party/compiler-rt missing?
+   use_llvm_libatomic = false
+ 
+-  enable_rust = true
+-  enable_rust_cxx = true
++
+   v8_enable_temporal_support = true
+ 
+   # prevent hashdos

@@ -1,0 +1,10 @@
+--- a/v8/tools/debug_helper/BUILD.gn	2026-11-30 05:45:21.000000000 -0500
++++ b/v8/tools/debug_helper/BUILD.gn	2026-12-01 07:25:30.103121598 -0500
+@@ -146,6 +146,7 @@
+   output_name = "v8_debug_helper"
+   sources = _debug_helper_sources
+   deps = _debug_helper_deps
++  public_deps = [ "//v8:run_torque" ]
+ 
+   configs = [ ":shared_config" ] + _debug_helper_extra_configs
+   remove_configs = _debug_helper_remove_configs
