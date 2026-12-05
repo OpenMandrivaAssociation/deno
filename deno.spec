@@ -31,6 +31,7 @@ Patch:		deno-2.9.6-rust-system.patch
 Patch:      rusty_v8-150.4.0-use-system-rust.patch
 Patch:      rusty_v8-150.4.0-add-public-deps.patch
 Patch:      rusty_v8-150.4.0-gn-edit-public-deps.patch
+Patch:      rusty_v8-150.4.0-skip-aarch64-debian-sysroot.patch
 
 BuildRequires:	bindgen
 BuildRequires:	cmake
