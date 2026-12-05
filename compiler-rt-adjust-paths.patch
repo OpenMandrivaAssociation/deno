@@ -1,16 +1,28 @@
---- a/build/config/clang/BUILD.gn	2026-11-25 14:11:48.741133467 -0500
-+++ b/build/config/clang/BUILD.gn	2026-11-25 14:19:38.664304490 -0500
-@@ -233,9 +233,11 @@
+--- a/build/config/clang/BUILD.gn	2026-11-30 05:45:17.000000000 -0500
++++ b/build/config/clang/BUILD.gn	2026-12-05 07:04:27.225775521 -0500
+@@ -233,8 +233,23 @@
        } else {
          assert(false)  # Unhandled target platform
        }
 -
 -      _clang_lib_dir = "$clang_base_path/lib/clang/$clang_version/lib"
-+# Bit of a hack: locate compiler-rt builtins in the OpenMandriva layout
-+# (compiler-rt >= 16: lib64/clang/<ver>/lib/<triple>/libclang_rt.*.a)
-+      _dir = "x86_64-openmandriva-linux-gnu"
++      # OpenMandriva: locate compiler-rt builtins in the distro layout
++      # (compiler-rt >= 16: lib64/clang/<ver>/lib/<triple>/libclang_rt.*.a).
++      # Pick the runtime directory from current_cpu so native and cross
++      # toolchains each resolve their own triple. New architectures only
++      # need a line added here.
++      if (current_cpu == "x64") {
++        _dir = "x86_64-openmandriva-linux-gnu"
++      } else if (current_cpu == "arm64") {
++        _dir = "aarch64-openmandriva-linux-gnu"
++      } else if (current_cpu == "riscv64") {
++        _dir = "riscv64-openmandriva-linux-gnu"
++      } else if (current_cpu == "loong64") {
++        _dir = "loongarch64-openmandriva-linux-gnu"
++      } else {
++        assert(false, "OpenMandriva clang_lib: unhandled CPU $current_cpu")
++      }
 +      _clang_lib_dir = "$clang_base_path/lib64/clang/$clang_version/lib"
        _lib_file = "${_prefix}clang_rt.${_libname}${_suffix}.${_ext}"
        libs = [ "$_clang_lib_dir/$_dir/$_lib_file" ]
      }
-   }
