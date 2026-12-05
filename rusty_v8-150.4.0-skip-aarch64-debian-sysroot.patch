@@ -1,0 +1,17 @@
+## OpenMandriva currently builds aarch64 RPMs natively on aarch64 hardware
+## This patch prevents downloading extra source files meant to provide 
+## a sysroot for aarch64 cross-compilation
+
+--- a/build.rs	2026-11-30 05:42:31.000000000 -0500
++++ b/build.rs	2026-12-05 06:28:58.532020964 -0500
+@@ -410,8 +410,8 @@
+   // cross-compilation setup
+   if target_arch == "aarch64" {
+     gn_args.push(r#"target_cpu="arm64""#.to_string());
+-    if target_os == "linux" {
+-      gn_args.push("use_sysroot=true".to_string());
++    if target_os == "linux"
++      && env::var("TARGET").unwrap() != env::var("HOST").unwrap() {
+       maybe_install_sysroot("arm64");
+       maybe_install_sysroot("amd64");
+     }
