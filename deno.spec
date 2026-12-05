@@ -133,6 +133,7 @@ export LIBSQLITE3_SYS_USE_PKG_CONFIG=1
 export ZSTD_SYS_USE_PKG_CONFIG=1
 export CARGO_FEATURE_SYSTEM=1
 export RUSTC_BOOTSTRAP=1
+export CARGO_PROFILE_RELEASE_LTO=thin
 
 # cargo --offline flag not required on ABF, only for local builds
 # Build temporal_capi as a staticlib first, then place it in the path that BUILD.rs expects
