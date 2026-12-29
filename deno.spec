@@ -26,7 +26,7 @@ URL:		https://deno.com
 # See git clone/checkout instructions above to create both source archives
 Source0:	%{name}-%{version}-vendor.tar.xz
 Source1:	rusty_v8-%{rusty_v8_ver}.tar.xz
-#Patch:    rusty_v8-%{rusty_v8_ver}-use-system-rust.patch
+Patch:    rusty_v8-158.0.0-skip-aarch64-debian-sysroot.patch
 
 BuildRequires:	bindgen
 BuildRequires:	cmake
