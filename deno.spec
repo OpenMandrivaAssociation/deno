@@ -71,10 +71,10 @@ v8 = { path = 'rusty_v8' }
 EOF
 
 sed -i \
-  -e '/^v8 = \[/s/"__runtime_defaults", //' \
+  -e 's/^__runtime_defaults = \[.*\]$/__runtime_defaults = []/' \
   -e '/^keyring =/s/, "vendored"//' \
   cli/Cargo.toml
-grep -q '"__runtime_defaults"' cli/Cargo.toml && { echo "ERROR: cli/Cargo.toml sed did not apply" >&2; exit 1; }
+grep -q '^__runtime_defaults = \[\]$' cli/Cargo.toml || { echo "ERROR: cli/Cargo.toml sed did not apply" >&2; exit 1; }
 
 # Fix GN looking for chromium rust toolchain
 sed -i \
