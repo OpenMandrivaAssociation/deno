@@ -26,7 +26,7 @@ URL:		https://deno.com
 # See git clone/checkout instructions above to create both source archives
 Source0:	%{name}-%{version}-vendor.tar.xz
 Source1:	rusty_v8-%{rusty_v8_ver}.tar.xz
-Patch:    rusty_v8-%{rusty_v8_ver}-use-system-rust.patch
+#Patch:    rusty_v8-%{rusty_v8_ver}-use-system-rust.patch
 
 BuildRequires:	bindgen
 BuildRequires:	cmake
@@ -37,6 +37,7 @@ BuildRequires:	lld
 BuildRequires:	nodejs
 BuildRequires:	ninja
 BuildRequires:	python
+BuildRequires:  python-clang
 BuildRequires:	rust-packaging
 BuildRequires:  rustfmt
 BuildRequires:  egl-devel
@@ -62,8 +63,44 @@ built on the V8 JavaScript engine and the Rust programming language.
 
 pushd rusty_v8
 %autopatch -p1
-mkdir -p third_party/rust-toolchain/bin
-ln -s %{_bindir}/rustc third_party/rust-toolchain/bin/rustc
+# The bootstrap (tools/rust_toolchain.py) skips its download when
+# third_party/<dep>/.rusty_v8_version contains the URL it would fetch.
+# Compute that URL from the in-tree v8_deps.py without any network access.
+_url_for() {
+  python3 - "$1" <<'PY'
+import sys, platform
+sys.path.insert(0, 'tools')
+from v8_deps import deps
+DIR = sys.argv[1]
+host_os = platform.system().lower()
+host_os = {'darwin': 'mac', 'windows': 'win'}.get(host_os, host_os)
+host_cpu = platform.machine().lower()
+host_cpu = {'x86_64': 'x64', 'aarch64': 'arm64'}.get(host_cpu, host_cpu)
+dep = deps[DIR]
+obj = next(o for o in dep['objects']
+           if eval(o['condition'], {'host_os': host_os, 'host_cpu': host_cpu}))
+print("https://storage.googleapis.com/%s/%s" % (dep['bucket'], obj['object_name']), end='')
+PY
+}
+
+for _dep in third_party/rust-toolchain third_party/llvm-libclang; do
+    _url=$(_url_for "$_dep")
+    mkdir -p "$_dep"
+    printf '%s' "$_url" > "$_dep/.rusty_v8_version"
+done
+
+# rust-toolchain: GN uses rust_sysroot_absolute=/usr (see EXTRA_GN_ARGS),
+# but provide the Chromium-style layout as a fallback for anything that
+# hardcodes //third_party/rust-toolchain.
+_rust_sysroot=$(rustc --print sysroot)
+mkdir -p third_party/rust-toolchain/bin \
+         third_party/rust-toolchain/lib
+ln -sf %{_bindir}/rustc   third_party/rust-toolchain/bin/rustc
+ln -sf %{_bindir}/cargo   third_party/rust-toolchain/bin/cargo
+ln -sf %{_bindir}/rustfmt third_party/rust-toolchain/bin/rustfmt
+ln -sfn "$_rust_sysroot/lib/rustlib" third_party/rust-toolchain/lib/rustlib
+rustc -V > third_party/rust-toolchain/VERSION
+cp third_party/rust-toolchain/VERSION third_party/rust-toolchain/INSTALLED_VERSION
 popd
 
 cat >> Cargo.toml <<'EOF'
@@ -145,7 +182,9 @@ ln -s %{_libdir}          "$_bindgen_root/lib"
 
 # EXTRA_GN_ARGS prevents the build from attempting to
 # download build tools and by ensuring they are detected by GN
-export EXTRA_GN_ARGS="custom_toolchain=\"//build/toolchain/linux/unbundle:default\" host_toolchain=\"//build/toolchain/linux/unbundle:default\" clang_version=\"${_clang_major}\" rust_sysroot_absolute=\"/usr\" rust_bindgen_root=\"$_bindgen_root\" rustc_version=\"${_rustc_version}\" use_sysroot=false"
+_libclang_so=$(ls %{_libdir}/libclang.so %{_libdir}/libclang.so.* 2>/dev/null | head -n1)
+_clang_bindings_dir=$(python3 -c 'import clang, os; print(os.path.dirname(os.path.dirname(clang.__file__)))')
+export EXTRA_GN_ARGS="custom_toolchain=\"//build/toolchain/linux/unbundle:default\" host_toolchain=\"//build/toolchain/linux/unbundle:default\" clang_version=\"${_clang_major}\" rust_sysroot_absolute=\"/usr\" rust_bindgen_root=\"$_bindgen_root\" rustc_version=\"${_rustc_version}\" use_sysroot=false v8_metagen_libclang_so=\"${_libclang_so}\" v8_metagen_libclang_bindings_dir=\"${_clang_bindings_dir}\""
 export LCMS2_LIB_DIR=%{_libdir}
 export LIBSQLITE3_SYS_USE_PKG_CONFIG=1
 export ZSTD_SYS_USE_PKG_CONFIG=1
