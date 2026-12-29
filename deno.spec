@@ -26,6 +26,7 @@ URL:		https://deno.com
 # See git clone/checkout instructions above to create both source archives
 Source0:	%{name}-%{version}-vendor.tar.xz
 Source1:	rusty_v8-%{rusty_v8_ver}.tar.xz
+Patch:    rusty_v8-%{rusty_v8_ver}-use-system-rust.patch
 
 BuildRequires:	bindgen
 BuildRequires:	cmake
@@ -60,6 +61,7 @@ built on the V8 JavaScript engine and the Rust programming language.
 %setup -q -a1 -n %{name}
 
 pushd rusty_v8
+%autopatch -p1
 mkdir -p third_party/rust-toolchain/bin
 ln -s %{_bindir}/rustc third_party/rust-toolchain/bin/rustc
 popd
