@@ -1,3 +1,3 @@
 sources:
-  deno-2.9.8-vendor.tar.xz: 998b74b812028d8207db12e0305002a378775a08
-  rusty_v8-150.4.0.tar.xz: a67ac5d40825153d7e28fb93a3382dc01d56cfd9
+  deno-2.9.10-vendor.tar.xz: e2d1366b672449ff0b836f521b9cf105f0f35063
+  rusty_v8-158.0.0.tar.xz: 172a65a48491414e1da1f07a61fcdf8c2a787379
