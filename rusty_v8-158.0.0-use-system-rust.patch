@@ -1,0 +1,11 @@
+--- a/.gn
++++ b/.gn
+@@ -88,8 +88,6 @@
+   # TODO: third_party/compiler-rt missing?
+   use_llvm_libatomic = false
+ 
+-  enable_rust = true
+-  enable_rust_cxx = true
+   v8_enable_temporal_support = true
+ 
+   # prevent hashdos
